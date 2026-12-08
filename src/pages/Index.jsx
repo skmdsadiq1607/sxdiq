@@ -36,7 +36,7 @@ const Index = () => {
 
   return (
     <div className="relative bg-black text-white transition-colors duration-300 min-h-screen selection:bg-[#0047AB] selection:text-white overflow-x-hidden">
-      {/* Interactive Pond Surface Ripples (Click splashes & soft cursor skim wakes) */}
+      {/* Three.js + GLSL Pond Water Ripple Simulation & Optical UI Refraction */}
       <PondRipple />
 
       {/* Interactive Stardust Cursor Trail (Default cursor + trailing stars) */}
