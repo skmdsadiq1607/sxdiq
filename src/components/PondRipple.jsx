@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   WebGLRenderer,
+  WebGLRenderTarget,
   Scene,
   OrthographicCamera,
   PlaneGeometry,
@@ -8,41 +9,74 @@ import {
   Mesh,
   Vector2,
   Vector4,
+  HalfFloatType,
+  RGBAFormat,
+  LinearFilter,
+  ClampToEdgeWrapping,
 } from "three";
 import {
   MAX_SIMULTANEOUS_DROPS,
   MAX_OPTICAL_LENSES,
   DROP_LIFETIME_SEC,
   LENS_LIFETIME_SEC,
-  LENS_BOX_PX,
-  LENS_RING_PEAK_RATIO,
+  SIM_FIXED_DT_MS,
+  SIM_WAVE_DAMPING,
+  computeSimulationSize,
   computeWaveFrontRadius,
+  computeDisplacementScale,
   computeLensOpacity,
+  createWaveNormalDataUrl,
   toShaderCoordinates,
   allocateDropSlot,
   easeWaveOut,
   computeFallbackOpacity,
 } from "@/lib/pondPhysics";
-import { POND_VERTEX_SHADER, POND_FRAGMENT_SHADER } from "@/lib/pondShader";
-
-const LENS_HALF_PX = LENS_BOX_PX / 2;
-const LENS_PEAK_RADIUS_PX = LENS_HALF_PX * LENS_RING_PEAK_RATIO;
+import {
+  POND_VERTEX_SHADER,
+  POND_DROP_FRAGMENT_SHADER,
+  POND_SIM_FRAGMENT_SHADER,
+  POND_DISPLAY_FRAGMENT_SHADER,
+  POND_ANALYTIC_FRAGMENT_SHADER,
+} from "@/lib/pondShader";
 
 const LENS_MASK_GRADIENT =
-  "radial-gradient(circle, transparent 40%, rgba(0, 0, 0, 0.42) 52%, transparent 59%, rgba(0, 0, 0, 0.9) 68%, rgb(0, 0, 0) 72%, rgba(0, 0, 0, 0.45) 78%, transparent 88%)";
+  "radial-gradient(circle, transparent 18%, rgba(0, 0, 0, 0.85) 34%, black 78%, transparent 94%)";
+const LENS_CREST_STOP_RATIO = 0.68;
 
 const isReducedMotionPreferred = () =>
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const updateOpticalLenses = (lensNodes, drops, nowMs, currentScrollY) => {
+const recordPointerDrop = (drops, event) => {
+  if (typeof event.button === "number" && event.button > 0 && event.pointerType !== "touch") {
+    return null;
+  }
+
+  const nowMs = performance.now();
+  const slot = allocateDropSlot(drops, MAX_SIMULTANEOUS_DROPS, nowMs, DROP_LIFETIME_SEC);
+  const entry = {
+    x: event.clientX,
+    spawnClientY: event.clientY,
+    spawnScrollY: window.scrollY || 0,
+    startTimeMs: nowMs,
+    strength: 0.94 + Math.random() * 0.14,
+  };
+  drops[slot] = entry;
+  return entry;
+};
+
+/**
+ * Updates pooled SVG displacement lenses so underlying DOM typography, borders,
+ * and photos physically bend radially along active wavefronts without React re-renders.
+ */
+const updateOpticalLenses = (lensNodes, dispNodes, drops, nowMs, currentScrollY) => {
   if (!lensNodes || lensNodes.length === 0) return;
 
-  // Gather active drops newest-first so recent clicks get optical DOM refraction lenses
   const active = [];
   for (let i = 0; i < drops.length; i++) {
     const d = drops[i];
+    if (!d) continue;
     const ageSec = (nowMs - d.startTimeMs) / 1000;
     if (ageSec >= 0 && ageSec < LENS_LIFETIME_SEC) {
       active.push({ drop: d, ageSec });
@@ -53,48 +87,41 @@ const updateOpticalLenses = (lensNodes, drops, nowMs, currentScrollY) => {
 
   for (let i = 0; i < lensNodes.length; i++) {
     const node = lensNodes[i];
+    const dispNode = dispNodes ? dispNodes[i] : null;
     if (!node) continue;
+
     if (i >= active.length) {
-      if (node.style.display !== "none") {
-        node.style.display = "none";
-      }
+      if (node.style.display !== "none") node.style.display = "none";
+      if (dispNode) dispNode.setAttribute("scale", "0");
       continue;
     }
 
     const { drop, ageSec } = active[i];
     const opacity = computeLensOpacity(ageSec);
-    if (opacity <= 0.005) {
+    const scalePx = computeDisplacementScale(ageSec, drop.strength);
+
+    if (opacity <= 0.005 || scalePx <= 0.05) {
       node.style.display = "none";
+      if (dispNode) dispNode.setAttribute("scale", "0");
       continue;
     }
 
-    const frontRadius = computeWaveFrontRadius(ageSec, drop.strength);
-    const scale = Math.max(0.06, frontRadius / LENS_PEAK_RADIUS_PX);
+    const crestRadius = computeWaveFrontRadius(ageSec, drop.strength);
+    const outerRadius = Math.max(24, crestRadius / LENS_CREST_STOP_RATIO);
+    const diameter = Math.round(outerRadius * 2);
     const screenY = drop.spawnClientY - (currentScrollY - drop.spawnScrollY);
-    const tx = drop.x - LENS_HALF_PX;
-    const ty = screenY - LENS_HALF_PX;
+    const tx = drop.x - outerRadius;
+    const ty = screenY - outerRadius;
 
     node.style.display = "block";
+    node.style.width = `${diameter}px`;
+    node.style.height = `${diameter}px`;
     node.style.opacity = opacity.toFixed(3);
-    node.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+    node.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+    if (dispNode) {
+      dispNode.setAttribute("scale", scalePx.toFixed(2));
+    }
   }
-};
-
-const recordPointerDrop = (drops, event) => {
-  if (typeof event.button === "number" && event.button > 0 && event.pointerType !== "touch") {
-    return false;
-  }
-
-  const nowMs = performance.now();
-  const slot = allocateDropSlot(drops, MAX_SIMULTANEOUS_DROPS, nowMs, DROP_LIFETIME_SEC);
-  drops[slot] = {
-    x: event.clientX,
-    spawnClientY: event.clientY,
-    spawnScrollY: window.scrollY || 0,
-    startTimeMs: nowMs,
-    strength: 0.94 + Math.random() * 0.16,
-  };
-  return true;
 };
 
 const drawFallbackArc = (ctx, x, y, radius, start, end, stroke, width) => {
@@ -113,6 +140,7 @@ const renderFallbackFrame = (ctx, drops, nowMs, width, height, currentScrollY) =
 
   for (let i = drops.length - 1; i >= 0; i--) {
     const drop = drops[i];
+    if (!drop) continue;
     const ageSec = (nowMs - drop.startTimeMs) / 1000;
     if (ageSec < 0 || ageSec >= DROP_LIFETIME_SEC) continue;
 
@@ -120,38 +148,69 @@ const renderFallbackFrame = (ctx, drops, nowMs, width, height, currentScrollY) =
     const t = ageSec / DROP_LIFETIME_SEC;
     const drawY = drop.spawnClientY - (currentScrollY - drop.spawnScrollY);
     const primaryR = computeWaveFrontRadius(ageSec, drop.strength);
-    const alpha = computeFallbackOpacity(ageSec, 0.58);
-    const lineW = Math.max(0.5, 2.2 * (1 - 0.65 * easeWaveOut(t)));
+    const alpha = computeFallbackOpacity(ageSec, 0.45);
+    const lineW = Math.max(0.45, 1.8 * (1 - 0.65 * easeWaveOut(t)));
 
-    // Outer shadow trough + crest + overhead directional specular reflection
-    drawFallbackArc(ctx, drop.x, drawY, primaryR + 2.5, 0, Math.PI * 2, `rgba(10, 20, 42, ${alpha * 0.22})`, lineW * 2.4);
-    drawFallbackArc(ctx, drop.x, drawY, primaryR, 0, Math.PI * 2, `rgba(255, 255, 255, ${alpha * 0.52})`, lineW);
-    drawFallbackArc(ctx, drop.x, drawY, primaryR, -Math.PI * 0.78, -Math.PI * 0.34, `rgba(255, 255, 255, ${Math.min(1, alpha * 0.9)})`, lineW * 1.35);
-    drawFallbackArc(ctx, drop.x, drawY, Math.max(1, primaryR - 1.5), 0, Math.PI * 2, `rgba(0, 82, 255, ${alpha * 0.45})`, lineW * 0.85);
-
-    if (ageSec > 0.14) {
-      const innerR = 86.0 * Math.pow(ageSec - 0.14, 0.78) * (0.94 + 0.08 * drop.strength);
-      const innerAlpha = alpha * 0.55;
-      drawFallbackArc(ctx, drop.x, drawY, innerR, 0, Math.PI * 2, `rgba(96, 165, 250, ${innerAlpha})`, Math.max(0.45, lineW * 0.75));
-    }
+    drawFallbackArc(ctx, drop.x, drawY, primaryR + 1.5, 0, Math.PI * 2, `rgba(10, 14, 22, ${alpha * 0.14})`, lineW * 1.8);
+    drawFallbackArc(ctx, drop.x, drawY, primaryR, -Math.PI * 0.78, -Math.PI * 0.34, `rgba(255, 255, 255, ${Math.min(0.85, alpha * 0.9)})`, lineW * 1.15);
+    drawFallbackArc(ctx, drop.x, drawY, primaryR, Math.PI * 0.24, Math.PI * 0.56, `rgba(255, 255, 255, ${alpha * 0.45})`, lineW * 0.9);
   }
 
   return hasActive;
 };
 
+const createSimulationTarget = (width, height) =>
+  new WebGLRenderTarget(width, height, {
+    type: HalfFloatType,
+    format: RGBAFormat,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    wrapS: ClampToEdgeWrapping,
+    wrapT: ClampToEdgeWrapping,
+    depthBuffer: false,
+    stencilBuffer: false,
+  });
+
+const checkFloatPingPongSupport = (renderer, gl) => {
+  if (!renderer.capabilities?.isWebGL2) return false;
+  const hasFloatExt =
+    gl.getExtension("EXT_color_buffer_float") ||
+    gl.getExtension("EXT_color_buffer_half_float");
+  if (!hasFloatExt) return false;
+
+  const probe = createSimulationTarget(8, 8);
+  renderer.setRenderTarget(probe);
+  renderer.clear();
+  const status =
+    typeof gl.checkFramebufferStatus === "function"
+      ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
+      : true;
+  renderer.setRenderTarget(null);
+  probe.dispose();
+  return status;
+};
+
 /**
- * Interactive Three.js + GLSL pond water ripple simulation overlay.
- * Combines a transparent WebGL dispersive shallow-water shader (Fresnel highlights,
- * Snell caustics, trough shadows, and wave interference across up to 16 clicks)
- * with synchronized masked GPU optical lens waves that bend underlying UI contrast/focus.
- * Automatically sleeps when no ripples are active and falls back cleanly without WebGL.
+ * Photorealistic Pond Ripple Overlay.
+ *
+ * Architecture:
+ * - Tier 1 (WebGL2 Float Ping-Pong FBO): Solves the 2D shallow-water PDE across an
+ *   aspect-matched GPU grid using a 9-point isotropic Laplacian, scroll advection,
+ *   and crystal-clear Fresnel/specular surface shading (no opaque painted blue rings).
+ * - Tier 2 (WebGL Backup): Analytic multi-drop interference shader if float FBOs are unsupported.
+ * - Tier 3 (2D Fallback): Lightweight Canvas specular fallback if WebGL is unavailable.
+ * - Synchronized SVG <feDisplacementMap> backdrop lens pool bends underlying UI typography
+ *   and images radially in Chromium along expanding wavefronts, auto-sleeping when calm.
  */
 const PondRipple = () => {
   const webglCanvasRef = useRef(null);
   const fallbackCanvasRef = useRef(null);
   const lensNodesRef = useRef([]);
+  const dispMapRefs = useRef([]);
   const dropsRef = useRef([]);
   const [useFallback, setUseFallback] = useState(false);
+
+  const waveNormalUrl = useMemo(() => createWaveNormalDataUrl(256), []);
 
   useEffect(() => {
     if (isReducedMotionPreferred()) return;
@@ -160,12 +219,20 @@ const PondRipple = () => {
     const canvas = webglCanvasRef.current;
     if (!canvas) return;
     const lensNodes = lensNodesRef.current;
+    const dispNodes = dispMapRefs.current;
 
     let renderer;
     let scene;
     let camera;
     let geometry;
-    let material;
+    let mesh;
+    let rtA = null;
+    let rtB = null;
+    let dropMaterial = null;
+    let simMaterial = null;
+    let displayMaterial = null;
+    let analyticMaterial = null;
+    let usePingPong = false;
     let animId = null;
     let isRunning = false;
     let disposed = false;
@@ -191,61 +258,211 @@ const PondRipple = () => {
       }
 
       renderer.setClearColor(0x000000, 0);
-
       scene = new Scene();
       camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
       geometry = new PlaneGeometry(2, 2);
-      material = new ShaderMaterial({
-        vertexShader: POND_VERTEX_SHADER,
-        fragmentShader: POND_FRAGMENT_SHADER,
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-        premultipliedAlpha: false,
-        uniforms: {
-          uResolution: { value: new Vector2(window.innerWidth, window.innerHeight) },
-          uMaxAge: { value: DROP_LIFETIME_SEC },
-          uDrops: { value: dropUniforms },
-        },
-      });
 
-      const quad = new Mesh(geometry, material);
-      scene.add(quad);
+      usePingPong = checkFloatPingPongSupport(renderer, gl);
 
-      // Force immediate GLSL compilation so any shader/GPU failure triggers clean fallback before interaction
-      renderer.compile(scene, camera);
+      if (usePingPong) {
+        const { simWidth, simHeight } = computeSimulationSize(
+          window.innerWidth,
+          window.innerHeight
+        );
+        rtA = createSimulationTarget(simWidth, simHeight);
+        rtB = createSimulationTarget(simWidth, simHeight);
+
+        dropMaterial = new ShaderMaterial({
+          vertexShader: POND_VERTEX_SHADER,
+          fragmentShader: POND_DROP_FRAGMENT_SHADER,
+          uniforms: {
+            tWater: { value: rtA.texture },
+            uDropCenter: { value: new Vector2(0.5, 0.5) },
+            uAspect: { value: window.innerWidth / Math.max(1, window.innerHeight) },
+            uRadius: { value: 0.036 },
+            uStrength: { value: 0.52 },
+          },
+          depthTest: false,
+          depthWrite: false,
+        });
+
+        simMaterial = new ShaderMaterial({
+          vertexShader: POND_VERTEX_SHADER,
+          fragmentShader: POND_SIM_FRAGMENT_SHADER,
+          uniforms: {
+            tWater: { value: rtA.texture },
+            uTexel: { value: new Vector2(1 / simWidth, 1 / simHeight) },
+            uDamping: { value: SIM_WAVE_DAMPING },
+            uScrollShift: { value: 0 },
+          },
+          depthTest: false,
+          depthWrite: false,
+        });
+
+        displayMaterial = new ShaderMaterial({
+          vertexShader: POND_VERTEX_SHADER,
+          fragmentShader: POND_DISPLAY_FRAGMENT_SHADER,
+          transparent: true,
+          premultipliedAlpha: false,
+          depthTest: false,
+          depthWrite: false,
+          uniforms: {
+            tWater: { value: rtA.texture },
+            uTexel: { value: new Vector2(1 / simWidth, 1 / simHeight) },
+          },
+        });
+
+        mesh = new Mesh(geometry, displayMaterial);
+        scene.add(mesh);
+        renderer.compile(scene, camera);
+      } else {
+        analyticMaterial = new ShaderMaterial({
+          vertexShader: POND_VERTEX_SHADER,
+          fragmentShader: POND_ANALYTIC_FRAGMENT_SHADER,
+          transparent: true,
+          premultipliedAlpha: false,
+          depthTest: false,
+          depthWrite: false,
+          uniforms: {
+            uResolution: { value: new Vector2(window.innerWidth, window.innerHeight) },
+            uMaxAge: { value: DROP_LIFETIME_SEC },
+            uDrops: { value: dropUniforms },
+          },
+        });
+
+        mesh = new Mesh(geometry, analyticMaterial);
+        scene.add(mesh);
+        renderer.compile(scene, camera);
+      }
     } catch {
+      dropMaterial?.dispose();
+      simMaterial?.dispose();
+      displayMaterial?.dispose();
+      analyticMaterial?.dispose();
+      rtA?.dispose();
+      rtB?.dispose();
       geometry?.dispose();
-      material?.dispose();
       renderer?.dispose();
       setUseFallback(true);
       return undefined;
     }
 
+    let readTarget = rtA;
+    let writeTarget = rtB;
+    const swapTargets = () => {
+      const tmp = readTarget;
+      readTarget = writeTarget;
+      writeTarget = tmp;
+    };
+
     const syncViewportSize = () => {
       const width = window.innerWidth;
-      const height = window.innerHeight;
+      const height = Math.max(1, window.innerHeight);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height, false);
-      material.uniforms.uResolution.value.set(width, height);
+
+      if (usePingPong && dropMaterial && simMaterial && displayMaterial) {
+        const { simWidth, simHeight } = computeSimulationSize(width, height);
+        readTarget.setSize(simWidth, simHeight);
+        writeTarget.setSize(simWidth, simHeight);
+        dropMaterial.uniforms.uAspect.value = width / height;
+        simMaterial.uniforms.uTexel.value.set(1 / simWidth, 1 / simHeight);
+        displayMaterial.uniforms.uTexel.value.set(1 / simWidth, 1 / simHeight);
+      } else if (analyticMaterial) {
+        analyticMaterial.uniforms.uResolution.value.set(width, height);
+      }
     };
 
     syncViewportSize();
 
+    const pendingImpulses = [];
+    let activeUntilMs = 0;
+    let lastFrameMs = 0;
+    let simAccumulatorMs = 0;
+    let prevScrollY = window.scrollY || 0;
+
     const clearFrameAndSleep = () => {
-      for (let i = 0; i < MAX_SIMULTANEOUS_DROPS; i++) {
-        dropUniforms[i].set(0, 0, -1, 1);
+      if (usePingPong && readTarget && writeTarget) {
+        renderer.setRenderTarget(readTarget);
+        renderer.clear();
+        renderer.setRenderTarget(writeTarget);
+        renderer.clear();
+        renderer.setRenderTarget(null);
+      } else {
+        for (let i = 0; i < MAX_SIMULTANEOUS_DROPS; i++) {
+          dropUniforms[i].set(0, 0, -1, 1);
+        }
       }
       renderer.clear();
-      updateOpticalLenses(lensNodes, [], performance.now(), window.scrollY || 0);
+      updateOpticalLenses(lensNodes, dispNodes, [], performance.now(), window.scrollY || 0);
       isRunning = false;
+      simAccumulatorMs = 0;
     };
 
-    const renderLoop = () => {
-      if (disposed) return;
+    const injectPendingDrops = () => {
+      if (!usePingPong || pendingImpulses.length === 0) return;
 
-      const nowMs = performance.now();
+      const width = Math.max(1, window.innerWidth);
+      const height = Math.max(1, window.innerHeight);
+      const currentScrollY = window.scrollY || 0;
+
+      while (pendingImpulses.length > 0) {
+        const imp = pendingImpulses.shift();
+        const { x, glY } = toShaderCoordinates(
+          imp.x,
+          imp.spawnClientY,
+          imp.spawnScrollY,
+          currentScrollY,
+          height
+        );
+
+        dropMaterial.uniforms.tWater.value = readTarget.texture;
+        dropMaterial.uniforms.uDropCenter.value.set(x / width, glY / height);
+        dropMaterial.uniforms.uStrength.value = 0.52 * imp.strength;
+
+        mesh.material = dropMaterial;
+        renderer.setRenderTarget(writeTarget);
+        renderer.render(scene, camera);
+        swapTargets();
+      }
+      renderer.setRenderTarget(null);
+    };
+
+    const stepSimulationPingPong = (nowMs) => {
+      const currentScrollY = window.scrollY || 0;
+      const dtMs = lastFrameMs > 0 ? Math.min(64, Math.max(0, nowMs - lastFrameMs)) : SIM_FIXED_DT_MS;
+      lastFrameMs = nowMs;
+      simAccumulatorMs += dtMs;
+
+      injectPendingDrops();
+
+      let scrollApplied = false;
+      const height = Math.max(1, window.innerHeight);
+
+      while (simAccumulatorMs >= SIM_FIXED_DT_MS) {
+        const scrollShiftUv = !scrollApplied ? (currentScrollY - prevScrollY) / height : 0;
+        scrollApplied = true;
+        prevScrollY = currentScrollY;
+
+        simMaterial.uniforms.tWater.value = readTarget.texture;
+        simMaterial.uniforms.uScrollShift.value = scrollShiftUv;
+
+        mesh.material = simMaterial;
+        renderer.setRenderTarget(writeTarget);
+        renderer.render(scene, camera);
+        swapTargets();
+
+        simAccumulatorMs -= SIM_FIXED_DT_MS;
+      }
+
+      mesh.material = displayMaterial;
+      displayMaterial.uniforms.tWater.value = readTarget.texture;
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+    };
+
+    const stepAnalyticShader = (nowMs) => {
       const currentScrollY = window.scrollY || 0;
       const viewportHeight = window.innerHeight;
       const drops = dropsRef.current;
@@ -257,7 +474,6 @@ const PondRipple = () => {
           dropUniforms[i].set(0, 0, -1, 1);
           continue;
         }
-
         const ageSec = (nowMs - d.startTimeMs) / 1000;
         if (ageSec < 0 || ageSec >= DROP_LIFETIME_SEC) {
           dropUniforms[i].set(0, 0, -1, 1);
@@ -275,12 +491,33 @@ const PondRipple = () => {
         activeCount++;
       }
 
-      updateOpticalLenses(lensNodes, drops, nowMs, currentScrollY);
-
       if (activeCount > 0) {
         renderer.render(scene, camera);
+      }
+      return activeCount > 0;
+    };
+
+    const renderLoop = () => {
+      if (disposed) return;
+
+      const nowMs = performance.now();
+      const currentScrollY = window.scrollY || 0;
+      updateOpticalLenses(lensNodes, dispNodes, dropsRef.current, nowMs, currentScrollY);
+
+      let keepRunning;
+      if (usePingPong) {
+        keepRunning = nowMs < activeUntilMs || pendingImpulses.length > 0;
+        if (keepRunning) {
+          stepSimulationPingPong(nowMs);
+        }
+      } else {
+        keepRunning = stepAnalyticShader(nowMs);
+      }
+
+      if (keepRunning) {
         animId = requestAnimationFrame(renderLoop);
       } else {
+        lastFrameMs = 0;
         clearFrameAndSleep();
       }
     };
@@ -288,14 +525,22 @@ const PondRipple = () => {
     const startLoop = () => {
       if (!isRunning && !disposed) {
         isRunning = true;
+        lastFrameMs = performance.now();
+        simAccumulatorMs = SIM_FIXED_DT_MS;
+        prevScrollY = window.scrollY || 0;
         animId = requestAnimationFrame(renderLoop);
       }
     };
 
     const handlePointerDown = (e) => {
-      if (recordPointerDrop(dropsRef.current, e)) {
-        startLoop();
+      const entry = recordPointerDrop(dropsRef.current, e);
+      if (!entry) return;
+
+      activeUntilMs = entry.startTimeMs + DROP_LIFETIME_SEC * 1000;
+      if (usePingPong) {
+        pendingImpulses.push(entry);
       }
+      startLoop();
     };
 
     const handleContextLost = (event) => {
@@ -315,9 +560,14 @@ const PondRipple = () => {
       window.removeEventListener("resize", syncViewportSize);
       window.removeEventListener("pointerdown", handlePointerDown);
       canvas.removeEventListener("webglcontextlost", handleContextLost);
-      updateOpticalLenses(lensNodes, [], performance.now(), window.scrollY || 0);
+      updateOpticalLenses(lensNodes, dispNodes, [], performance.now(), window.scrollY || 0);
+      dropMaterial?.dispose();
+      simMaterial?.dispose();
+      displayMaterial?.dispose();
+      analyticMaterial?.dispose();
+      rtA?.dispose();
+      rtB?.dispose();
       geometry.dispose();
-      material.dispose();
       renderer.dispose();
     };
   }, [useFallback]);
@@ -332,6 +582,7 @@ const PondRipple = () => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const lensNodes = lensNodesRef.current;
+    const dispNodes = dispMapRefs.current;
 
     let animId = null;
     let isRunning = false;
@@ -357,7 +608,7 @@ const PondRipple = () => {
       const drops = dropsRef.current;
       const hasActive = renderFallbackFrame(ctx, drops, nowMs, width, height, currentScrollY);
 
-      updateOpticalLenses(lensNodes, drops, nowMs, currentScrollY);
+      updateOpticalLenses(lensNodes, dispNodes, drops, nowMs, currentScrollY);
 
       if (hasActive) {
         animId = requestAnimationFrame(renderLoop);
@@ -383,39 +634,83 @@ const PondRipple = () => {
       if (animId) cancelAnimationFrame(animId);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("pointerdown", handlePointerDown);
-      updateOpticalLenses(lensNodes, [], performance.now(), window.scrollY || 0);
+      updateOpticalLenses(lensNodes, dispNodes, [], performance.now(), window.scrollY || 0);
     };
   }, [useFallback]);
 
   return (
     <>
-      {/* Synchronized optical refraction lens pool (subtly distorts underlying UI typography & images along wave crests) */}
+      {waveNormalUrl && (
+        <svg
+          aria-hidden="true"
+          className="fixed w-0 h-0 pointer-events-none overflow-hidden"
+          style={{ position: "fixed", width: 0, height: 0 }}
+        >
+          <defs>
+            {Array.from({ length: MAX_OPTICAL_LENSES }).map((_, idx) => (
+              <filter
+                key={idx}
+                id={`pond-refract-${idx}`}
+                x="0%"
+                y="0%"
+                width="100%"
+                height="100%"
+                colorInterpolationFilters="sRGB"
+              >
+                <feImage
+                  href={waveNormalUrl}
+                  x="0"
+                  y="0"
+                  width="100%"
+                  height="100%"
+                  preserveAspectRatio="none"
+                  result="waveMap"
+                />
+                <feDisplacementMap
+                  ref={(el) => {
+                    dispMapRefs.current[idx] = el;
+                  }}
+                  in="SourceGraphic"
+                  in2="waveMap"
+                  scale="0"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+            ))}
+          </defs>
+        </svg>
+      )}
+
+      {/* Optical UI displacement lens pool: curves underlying typography & photos along wave crests */}
       <div
         aria-hidden="true"
         data-testid="pond-ripple-lens-layer"
         className="fixed inset-0 pointer-events-none z-[9997] overflow-hidden"
       >
-        {Array.from({ length: MAX_OPTICAL_LENSES }).map((_, idx) => (
-          <div
-            key={idx}
-            ref={(el) => {
-              lensNodesRef.current[idx] = el;
-            }}
-            data-testid={`pond-optical-lens-${idx}`}
-            style={{
-              display: "none",
-              width: `${LENS_BOX_PX}px`,
-              height: `${LENS_BOX_PX}px`,
-              borderRadius: "9999px",
-              backdropFilter: "blur(2.2px) contrast(1.16) brightness(1.06) saturate(1.12)",
-              WebkitBackdropFilter: "blur(2.2px) contrast(1.16) brightness(1.06) saturate(1.12)",
-              maskImage: LENS_MASK_GRADIENT,
-              WebkitMaskImage: LENS_MASK_GRADIENT,
-              willChange: "transform, opacity",
-            }}
-            className="absolute top-0 left-0 pointer-events-none origin-center"
-          />
-        ))}
+        {Array.from({ length: MAX_OPTICAL_LENSES }).map((_, idx) => {
+          const filterVal = waveNormalUrl ? `url(#pond-refract-${idx})` : undefined;
+          return (
+            <div
+              key={idx}
+              ref={(el) => {
+                lensNodesRef.current[idx] = el;
+              }}
+              data-testid={`pond-optical-lens-${idx}`}
+              style={{
+                display: "none",
+                borderRadius: "9999px",
+                overflow: "hidden",
+                backdropFilter: filterVal,
+                WebkitBackdropFilter: filterVal,
+                maskImage: LENS_MASK_GRADIENT,
+                WebkitMaskImage: LENS_MASK_GRADIENT,
+                willChange: "transform, width, height, opacity",
+              }}
+              className="absolute top-0 left-0 pointer-events-none"
+            />
+          );
+        })}
       </div>
 
       {useFallback ? (
