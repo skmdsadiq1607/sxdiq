@@ -8,8 +8,8 @@ export const POND_VERTEX_SHADER = /* glsl */ `
 `;
 
 /**
- * Pass 1 (Ping-Pong FBO): Injects a smooth Mexican-hat stone-impact droplet impulse
- * into the active heightfield buffer without tearing or sharp borders.
+ * Pass 1 (Ping-Pong FBO): Injects a gentle circular drop disturbance into
+ * the wave heightfield with a smooth Gaussian crater/crest profile.
  */
 export const POND_DROP_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
@@ -30,8 +30,8 @@ export const POND_DROP_FRAGMENT_SHADER = /* glsl */ `
 
     if (distSq < rSq * 5.0) {
       float norm = distSq / rSq;
-      float splash = (1.0 - norm) * exp(-norm * 1.35) * uStrength;
-      state.r = clamp(state.r + splash, -1.6, 1.6);
+      float splash = (1.0 - norm) * exp(-norm * 1.4) * uStrength;
+      state.r = clamp(state.r + splash, -1.1, 1.1);
     }
 
     gl_FragColor = state;
@@ -39,9 +39,8 @@ export const POND_DROP_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 /**
- * Pass 2 (Ping-Pong FBO): 9-point isotropic Laplacian wave propagation solver.
- * Solves d2h/dt2 = c^2 * laplacian(h) - damping with scroll advection and soft
- * absorbing boundaries so waves interfere organically and settle smoothly.
+ * Pass 2 (Ping-Pong FBO): 9-point isotropic Laplacian wave propagation solver
+ * with scroll advection and soft edge damping so waves spread calmly and settle cleanly.
  */
 export const POND_SIM_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
@@ -56,7 +55,6 @@ export const POND_SIM_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     vec2 baseUv = vUv - vec2(0.0, uScrollShift);
 
-    // Absorbing sponge border + scroll-offscreen fade prevents reflections or edge streaks
     float sponge = smoothstep(0.0, 0.035, baseUv.x)
       * smoothstep(1.0, 0.965, baseUv.x)
       * smoothstep(0.0, 0.035, baseUv.y)
@@ -79,16 +77,16 @@ export const POND_SIM_FRAGMENT_SHADER = /* glsl */ `
     float hSW = texture2D(tWater, baseUv + vec2(-uTexel.x, -uTexel.y)).r;
 
     float avg = (hN + hS + hE + hW) * 0.20 + (hNE + hNW + hSE + hSW) * 0.05;
-    float nextH = clamp((avg * 2.0 - info.g) * uDamping * sponge, -1.5, 1.5);
+    float nextH = clamp((avg * 2.0 - info.g) * uDamping * sponge, -1.1, 1.1);
 
     gl_FragColor = vec4(nextH, info.r, 0.0, 1.0);
   }
 `;
 
 /**
- * Pass 3 (Screen Overlay): Renders crystal-clear water surface specular reflections
- * and subtle meniscus edge shading from the simulated heightfield normals. Zero blue dye
- * or harsh opaque halos — pure transparent water glints over any background.
+ * Pass 3 (Screen Overlay): Restrained water surface shading matched to the
+ * monochrome editorial design + whisper of cobalt blue (#0052FF / #60A5FA)
+ * reflection sheen. Maximum opacity stays capped so text/links remain readable.
  */
 export const POND_DISPLAY_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
@@ -99,7 +97,7 @@ export const POND_DISPLAY_FRAGMENT_SHADER = /* glsl */ `
   uniform vec2 uTexel;
 
   void main() {
-    vec2 stepUv = uTexel * 1.4;
+    vec2 stepUv = uTexel * 1.35;
     float hL = texture2D(tWater, vUv - vec2(stepUv.x, 0.0)).r;
     float hR = texture2D(tWater, vUv + vec2(stepUv.x, 0.0)).r;
     float hD = texture2D(tWater, vUv - vec2(0.0, stepUv.y)).r;
@@ -107,55 +105,55 @@ export const POND_DISPLAY_FRAGMENT_SHADER = /* glsl */ `
 
     vec2 grad = vec2(hR - hL, hU - hD);
     float slopeMag = length(grad);
-    if (slopeMag < 0.0025) {
+    if (slopeMag < 0.002) {
       gl_FragColor = vec4(0.0);
       return;
     }
 
-    vec3 N = normalize(vec3(-grad.x * 3.8, -grad.y * 3.8, 1.0));
+    vec3 N = normalize(vec3(-grad.x * 3.1, -grad.y * 3.1, 1.0));
     vec3 V = vec3(0.0, 0.0, 1.0);
 
-    vec3 L1 = normalize(vec3(-0.48, 0.65, 0.78));
-    vec3 L2 = normalize(vec3(0.55, -0.45, 0.70));
+    vec3 L1 = normalize(vec3(-0.46, 0.66, 0.78));
+    vec3 L2 = normalize(vec3(0.55, -0.45, 0.72));
     vec3 H1 = normalize(L1 + V);
     vec3 H2 = normalize(L2 + V);
 
     float cosTheta = max(dot(N, V), 0.0);
-    float fresnel = 0.03 + 0.97 * pow(1.0 - cosTheta, 3.8);
+    float fresnel = 0.03 + 0.97 * pow(1.0 - cosTheta, 3.6);
 
-    // Pinpoint specular reflection glints + delicate opposing slope meniscus shadow
-    float specSharp = pow(max(dot(N, H1), 0.0), 150.0);
-    float specSheen = pow(max(dot(N, H1), 0.0), 34.0) * fresnel;
-    float rimGlint = pow(max(dot(N, H2), 0.0), 76.0);
+    float specSharp = pow(max(dot(N, H1), 0.0), 130.0);
+    float specSheen = pow(max(dot(N, H1), 0.0), 28.0) * fresnel;
+    float cobaltRim = pow(max(dot(N, H2), 0.0), 56.0);
 
-    float slopeWeight = clamp(slopeMag * 4.2, 0.0, 1.0);
-    float shadowMask = clamp(-dot(N.xy, L1.xy) * 1.85, 0.0, 1.0) * slopeWeight;
+    float slopeWeight = clamp(slopeMag * 3.6, 0.0, 1.0);
+    float shadowMask = clamp(-dot(N.xy, L1.xy) * 1.75, 0.0, 1.0) * slopeWeight;
 
-    float lightAlpha = specSharp * 0.85 + specSheen * 0.34 + rimGlint * 0.28;
-    float darkAlpha = shadowMask * 0.16;
-    float totalAlpha = clamp(lightAlpha + darkAlpha, 0.0, 0.86);
+    float whiteAlpha = specSharp * 0.52 + specSheen * 0.24;
+    float cobaltAlpha = cobaltRim * 0.22;
+    float darkAlpha = shadowMask * 0.14;
+    float totalAlpha = clamp(whiteAlpha + cobaltAlpha + darkAlpha, 0.0, 0.56);
 
     if (totalAlpha < 0.004) {
       gl_FragColor = vec4(0.0);
       return;
     }
 
-    vec3 lightCol = vec3(1.0, 1.0, 1.0);
-    vec3 shadowCol = vec3(0.02, 0.03, 0.05);
-    vec3 outCol = (lightCol * lightAlpha + shadowCol * darkAlpha) / totalAlpha;
+    vec3 whiteCol = vec3(0.98, 0.99, 1.0);
+    vec3 cobaltCol = vec3(0.18, 0.46, 1.0); // Restraint-tuned #0052FF / #60A5FA sheen
+    vec3 shadowCol = vec3(0.02, 0.03, 0.06);
 
+    vec3 outCol = (whiteCol * whiteAlpha + cobaltCol * cobaltAlpha + shadowCol * darkAlpha) / totalAlpha;
     gl_FragColor = vec4(clamp(outCol, 0.0, 1.0), totalAlpha);
   }
 `;
 
 /**
- * Backup shader for WebGL1/GPUs without HalfFloat render target support:
- * computes crystal-clear analytic dispersive wave packets with pinpoint reflections.
+ * Backup shader for WebGL contexts without HalfFloat render target support.
  */
 export const POND_ANALYTIC_FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
-  #define MAX_DROPS 16
+  #define MAX_DROPS 8
   #define TWO_PI 6.28318530718
 
   varying vec2 vUv;
@@ -170,33 +168,15 @@ export const POND_ANALYTIC_FRAGMENT_SHADER = /* glsl */ `
     float age,
     float strength,
     float frontRadius,
-    float innerRadius,
     float invWavelength,
-    float invInnerWavelength,
     float ampScale
   ) {
     vec2 delta = p - center;
     float dist = length(delta);
-    float angle = dist > 0.001 ? atan(delta.y, delta.x) : 0.0;
-    float organicMod = 1.0
-      + 0.014 * sin(angle * 3.0 + strength * 12.0)
-      + 0.008 * cos(angle * 5.0 - age * 1.4);
-    float r = dist * organicMod;
-
-    float u1 = r - frontRadius;
-    float sigma1 = u1 < 0.0 ? (22.0 + 30.0 * age) : (12.0 + 14.0 * age);
-    float env1 = exp(-(u1 * u1) / (2.0 * sigma1 * sigma1));
-    float h1 = env1 * sin(TWO_PI * u1 * invWavelength);
-
-    float h2 = 0.0;
-    if (age > 0.16) {
-      float u2 = r - innerRadius;
-      float sigma2 = 16.0 + 22.0 * age;
-      float env2 = 0.42 * exp(-(u2 * u2) / (2.0 * sigma2 * sigma2));
-      h2 = env2 * sin(TWO_PI * u2 * invInnerWavelength);
-    }
-
-    return (h1 + h2) * inversesqrt(1.0 + dist * 0.014) * ampScale;
+    float u = dist - frontRadius;
+    float sigma = u < 0.0 ? (20.0 + 26.0 * age) : (12.0 + 14.0 * age);
+    float env = exp(-(u * u) / (2.0 * sigma * sigma));
+    return env * sin(TWO_PI * u * invWavelength) * inversesqrt(1.0 + dist * 0.015) * ampScale;
   }
 
   void accumulateDrop(vec2 p, vec4 drop, inout float totalH, inout vec2 totalGrad) {
@@ -204,32 +184,21 @@ export const POND_ANALYTIC_FRAGMENT_SHADER = /* glsl */ `
     if (age < 0.0 || age >= uMaxAge) return;
 
     float strength = drop.w;
-    float frontRadius = 185.0 * pow(age + 0.015, 0.76) * (0.94 + 0.08 * strength);
+    float frontRadius = 155.0 * pow(age + 0.015, 0.76);
 
-    float maxSigma = 22.0 + 30.0 * age;
-    float maxReach = frontRadius + 3.6 * maxSigma;
+    float maxReach = frontRadius + 3.5 * (20.0 + 26.0 * age);
     vec2 offset = p - drop.xy;
     if (dot(offset, offset) > maxReach * maxReach) return;
 
-    float innerRadius = age > 0.16 ? 105.0 * pow(age - 0.16, 0.74) * (0.94 + 0.08 * strength) : 0.0;
-    float wavelength = 16.5 + 6.5 * age;
-    float invWavelength = 1.0 / wavelength;
-    float invInnerWavelength = 1.0 / (wavelength * 0.85);
-
+    float invWavelength = 1.0 / (16.0 + 6.0 * age);
     float fadeIn = smoothstep(0.0, 0.06, age);
-    float viscousFade = exp(-age * 1.35) * (1.0 - smoothstep(uMaxAge - 0.75, uMaxAge, age));
+    float viscousFade = exp(-age * 1.45) * (1.0 - smoothstep(uMaxAge - 0.65, uMaxAge, age));
     float ampScale = fadeIn * viscousFade * strength;
 
-    float hC = evalSingleDropHeight(
-      p, drop.xy, age, strength, frontRadius, innerRadius, invWavelength, invInnerWavelength, ampScale
-    );
+    float hC = evalSingleDropHeight(p, drop.xy, age, strength, frontRadius, invWavelength, ampScale);
     float eps = 1.4;
-    float hR = evalSingleDropHeight(
-      p + vec2(eps, 0.0), drop.xy, age, strength, frontRadius, innerRadius, invWavelength, invInnerWavelength, ampScale
-    );
-    float hU = evalSingleDropHeight(
-      p + vec2(0.0, eps), drop.xy, age, strength, frontRadius, innerRadius, invWavelength, invInnerWavelength, ampScale
-    );
+    float hR = evalSingleDropHeight(p + vec2(eps, 0.0), drop.xy, age, strength, frontRadius, invWavelength, ampScale);
+    float hU = evalSingleDropHeight(p + vec2(0.0, eps), drop.xy, age, strength, frontRadius, invWavelength, ampScale);
 
     totalH += hC;
     totalGrad += vec2(hR - hC, hU - hC) / eps;
@@ -245,31 +214,30 @@ export const POND_ANALYTIC_FRAGMENT_SHADER = /* glsl */ `
     }
 
     float slopeMag = length(totalGrad);
-    if (slopeMag < 0.0025) {
+    if (slopeMag < 0.002) {
       gl_FragColor = vec4(0.0);
       return;
     }
 
-    vec3 N = normalize(vec3(-totalGrad.x * 3.4, -totalGrad.y * 3.4, 1.0));
+    vec3 N = normalize(vec3(-totalGrad.x * 2.8, -totalGrad.y * 2.8, 1.0));
     vec3 V = vec3(0.0, 0.0, 1.0);
-    vec3 L1 = normalize(vec3(-0.48, 0.65, 0.78));
+    vec3 L1 = normalize(vec3(-0.46, 0.66, 0.78));
+    vec3 L2 = normalize(vec3(0.55, -0.45, 0.72));
     vec3 H1 = normalize(L1 + V);
+    vec3 H2 = normalize(L2 + V);
 
-    float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 3.8);
-    float specSharp = pow(max(dot(N, H1), 0.0), 140.0);
-    float specSheen = pow(max(dot(N, H1), 0.0), 32.0) * fresnel;
-    float slopeWeight = clamp(slopeMag * 4.0, 0.0, 1.0);
-    float shadowMask = clamp(-dot(N.xy, L1.xy) * 1.85, 0.0, 1.0) * slopeWeight;
+    float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 3.6);
+    float whiteAlpha = pow(max(dot(N, H1), 0.0), 130.0) * 0.50 + pow(max(dot(N, H1), 0.0), 28.0) * fresnel * 0.24;
+    float cobaltAlpha = pow(max(dot(N, H2), 0.0), 56.0) * 0.22;
+    float darkAlpha = clamp(-dot(N.xy, L1.xy) * 1.75, 0.0, 1.0) * clamp(slopeMag * 3.5, 0.0, 1.0) * 0.14;
+    float totalAlpha = clamp(whiteAlpha + cobaltAlpha + darkAlpha, 0.0, 0.55);
 
-    float lightAlpha = specSharp * 0.84 + specSheen * 0.34;
-    float darkAlpha = shadowMask * 0.16;
-    float totalAlpha = clamp(lightAlpha + darkAlpha, 0.0, 0.85);
     if (totalAlpha < 0.004) {
       gl_FragColor = vec4(0.0);
       return;
     }
 
-    vec3 outCol = (vec3(1.0) * lightAlpha + vec3(0.02, 0.03, 0.05) * darkAlpha) / totalAlpha;
+    vec3 outCol = (vec3(0.98, 0.99, 1.0) * whiteAlpha + vec3(0.18, 0.46, 1.0) * cobaltAlpha + vec3(0.02, 0.03, 0.06) * darkAlpha) / totalAlpha;
     gl_FragColor = vec4(clamp(outCol, 0.0, 1.0), totalAlpha);
   }
 `;
