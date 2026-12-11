@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import { GraduationCap, Trophy, Zap, Code, Users, BookOpen, Calendar, MapPin, Award, ExternalLink, X, Sparkles } from "lucide-react";
 import SectionHeaderEditorial from "@/components/SectionHeaderEditorial";
+import SpotlightCard from "@/components/framer/SpotlightCard";
 
 import agentxImg from "@/assets/certs/agentx.jpg";
 import dataDynamoImg from "@/assets/certs/data-dynamo.jpg";
@@ -180,14 +181,14 @@ const TimelineSection = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {educationItems.map((item, idx) => (
-                <motion.div 
+                <SpotlightCard 
                   key={idx}
                   initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: idx * 0.1, duration: 0.5 }}
                   whileHover={{ y: -8, scale: 1.02 }}
-                  className="border border-white/20 bg-gradient-to-b from-white/[0.06] to-black/60 backdrop-blur-2xl rounded-3xl p-7 relative overflow-hidden group hover:border-white/60 transition-all shadow-xl flex flex-col justify-between"
+                  className="border border-white/20 bg-gradient-to-b from-white/[0.06] to-black/60 backdrop-blur-2xl rounded-3xl p-7 transition-shadow shadow-xl"
                 >
                   {/* Travelling laser conduit sweep */}
                   <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-white to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out" />
@@ -226,7 +227,7 @@ const TimelineSection = () => {
                       {item.location}
                     </span>
                   </div>
-                </motion.div>
+                </SpotlightCard>
               ))}
             </div>
           </motion.div>
@@ -247,14 +248,14 @@ const TimelineSection = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {activityItems.map((item, idx) => (
-                <motion.div 
+                <SpotlightCard 
                   key={idx}
                   initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: idx * 0.1, duration: 0.5 }}
                   whileHover={{ y: -8, scale: 1.02 }}
-                  className="border border-white/20 bg-gradient-to-b from-white/[0.06] to-black/60 backdrop-blur-2xl rounded-3xl p-7 relative overflow-hidden group hover:border-white/60 transition-all shadow-xl flex flex-col justify-between"
+                  className="border border-white/20 bg-gradient-to-b from-white/[0.06] to-black/60 backdrop-blur-2xl rounded-3xl p-7 transition-shadow shadow-xl"
                 >
                   <div>
                     <div className="flex items-center gap-3.5 mb-5">
@@ -288,7 +289,7 @@ const TimelineSection = () => {
                   <div className="pt-4 border-t border-white/10 text-[9px] font-mono text-white/40 uppercase tracking-widest">
                     Community Role
                   </div>
-                </motion.div>
+                </SpotlightCard>
               ))}
             </div>
           </motion.div>
@@ -313,7 +314,7 @@ const TimelineSection = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
               {hackathonItems.map((item, idx) => (
-                <motion.div 
+                <SpotlightCard 
                   key={idx}
                   initial={{ opacity: 0, y: 24 }}
                   whileInView={{ opacity: 1, y: 0 }}
@@ -321,7 +322,7 @@ const TimelineSection = () => {
                   transition={{ delay: idx * 0.08, duration: 0.5 }}
                   whileHover={{ y: -8, scale: 1.03 }}
                   onClick={() => setSelectedImage(item.image)}
-                  className="border border-white/20 bg-gradient-to-b from-white/[0.06] to-black/80 backdrop-blur-2xl rounded-3xl overflow-hidden group hover:border-white/60 transition-all duration-300 cursor-pointer shadow-xl flex flex-col justify-between"
+                  className="border border-white/20 bg-gradient-to-b from-white/[0.06] to-black/80 backdrop-blur-2xl rounded-3xl transition-shadow duration-300 cursor-pointer shadow-xl"
                 >
                   <div className="relative h-36 overflow-hidden border-b border-white/15 bg-black">
                     <img 
@@ -356,7 +357,7 @@ const TimelineSection = () => {
                       {item.tag}
                     </div>
                   </div>
-                </motion.div>
+                </SpotlightCard>
               ))}
             </div>
           </motion.div>

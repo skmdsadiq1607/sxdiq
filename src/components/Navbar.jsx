@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, useScroll, useSpring, AnimatePresence } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
+import ScrambleText from '@/components/framer/ScrambleText';
 
 const navLinks = [
   { label: "About", href: "#about" },
@@ -101,7 +102,7 @@ const Navbar = () => {
                 href={link.href}
                 className="relative text-white/80 hover:text-white transition-colors py-2 text-sm"
               >
-                {link.label}
+                <ScrambleText text={link.label} />
                 {activeSection === link.href.substring(1) && (
                   <motion.div
                     layoutId="activeSection"

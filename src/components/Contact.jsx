@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { motion, useInView } from "framer-motion";
 import { Mail, Phone, Linkedin, MapPin, ArrowRight, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import MagneticButton from "@/components/framer/MagneticButton";
 
 const contactInfo = [
   { icon: Mail, label: "Direct Email", value: "skmdsadiq1607@gmail.com", href: "mailto:skmdsadiq1607@gmail.com" },
@@ -171,21 +172,23 @@ const Contact = () => {
               transition={{ duration: 0.8, delay: 0.9 }}
               className="pt-8"
             >
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="group relative flex items-center justify-center gap-4 bg-[#000000] text-[#FFFFFF] px-8 py-5 rounded-full w-full overflow-hidden disabled:opacity-70 transition-all hover:bg-neutral-800 hover:shadow-[0_0_35px_rgba(0,82,255,0.35)] active:scale-95 shadow-lg"
-              >
-                <span className="relative z-10 text-lg uppercase tracking-widest font-medium">
-                  {isSubmitting ? "Sending..." : "Send Message"}
-                </span>
-                {isSubmitting ? (
-                  <Loader2 className="relative z-10 animate-spin" size={20} />
-                ) : (
-                  <ArrowRight className="relative z-10 group-hover:translate-x-2 transition-transform text-[#0052FF]" size={20} />
-                )}
-                <div className="absolute inset-0 bg-[#0047AB]/20 scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500 ease-out rounded-full"></div>
-              </button>
+              <MagneticButton className="w-full" strength={0.14} maxOffset={6} shimmerTone="light">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="group relative flex items-center justify-center gap-4 bg-[#000000] text-[#FFFFFF] px-8 py-5 rounded-full w-full overflow-hidden disabled:opacity-70 transition-all hover:bg-neutral-800 hover:shadow-[0_0_35px_rgba(0,82,255,0.35)] active:scale-95 shadow-lg"
+                >
+                  <span className="relative z-10 text-lg uppercase tracking-widest font-medium">
+                    {isSubmitting ? "Sending..." : "Send Message"}
+                  </span>
+                  {isSubmitting ? (
+                    <Loader2 className="relative z-10 animate-spin" size={20} />
+                  ) : (
+                    <ArrowRight className="relative z-10 group-hover:translate-x-2 transition-transform text-[#0052FF]" size={20} />
+                  )}
+                  <div className="absolute inset-0 bg-[#0047AB]/20 scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500 ease-out rounded-full"></div>
+                </button>
+              </MagneticButton>
             </motion.div>
           </form>
         </div>

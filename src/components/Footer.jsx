@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { Linkedin, Github, Mail, ArrowUpRight } from 'lucide-react';
+import MagneticButton from '@/components/framer/MagneticButton';
 
 const Footer = () => {
   const containerRef = useRef(null);
@@ -31,15 +32,17 @@ const Footer = () => {
             Let's discuss your project or open opportunities.
           </p>
           
-          <a 
-            href="#contact" 
-            className="group relative flex items-center justify-center w-48 h-48 rounded-full border border-white/20 bg-black text-white hover:bg-white hover:text-black hover:border-[#0052FF] hover:shadow-[0_0_50px_rgba(0,82,255,0.4)] transition-all duration-500 overflow-hidden"
-          >
-            <span className="relative z-10 flex items-center gap-3 text-xl italic tracking-wide">
-              Get in Touch
-              <ArrowUpRight className="w-6 h-6 group-hover:rotate-45 group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-[#0052FF] transition-all duration-300" />
-            </span>
-          </a>
+          <MagneticButton strength={0.32} maxOffset={12} shimmerTone="dark">
+            <a 
+              href="#contact" 
+              className="group relative flex items-center justify-center w-48 h-48 rounded-full border border-white/20 bg-black text-white hover:bg-white hover:text-black hover:border-[#0052FF] hover:shadow-[0_0_50px_rgba(0,82,255,0.4)] transition-all duration-500 overflow-hidden"
+            >
+              <span className="relative z-10 flex items-center gap-3 text-xl italic tracking-wide">
+                Get in Touch
+                <ArrowUpRight className="w-6 h-6 group-hover:rotate-45 group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-[#0052FF] transition-all duration-300" />
+              </span>
+            </a>
+          </MagneticButton>
         </motion.div>
       </div>
 

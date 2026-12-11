@@ -5,6 +5,9 @@ import krushiImg from "@/assets/krushi-mitra.png";
 import smartCityImg from "@/assets/portfolio-preview.png"; 
 import ignitextImg from "@/assets/ignitext.png";
 import SectionHeaderEditorial from "@/components/SectionHeaderEditorial";
+import Tilt3DCard from "@/components/framer/Tilt3DCard";
+import MagneticButton from "@/components/framer/MagneticButton";
+import ScrambleText from "@/components/framer/ScrambleText";
 
 const projectsData = [
   {
@@ -85,28 +88,30 @@ const ProjectCard = ({ project, index }) => {
 
       <div className={`relative z-10 w-full max-w-7xl mx-auto px-6 lg:px-12 flex flex-col ${isEven ? 'lg:flex-row-reverse' : 'lg:flex-row'} items-center gap-14 lg:gap-20`}>
         
-        {/* Image Section */}
+        {/* Image Section wrapped in Framer 3D Tilt Card */}
         <div 
-          className="w-full lg:w-1/2 relative group rounded-3xl overflow-hidden cursor-pointer"
+          className="w-full lg:w-1/2 relative cursor-pointer"
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
         >
-          <motion.div style={{ y }} className="relative w-full h-[50vh] sm:h-[60vh] lg:h-[72vh] overflow-hidden rounded-3xl bg-neutral-100">
-            <img 
-              src={project.image} 
-              alt={project.title} 
-              className={`w-full h-full object-cover transition-all duration-700 ease-in-out ${isHovered ? 'grayscale-0 scale-105' : 'grayscale scale-100'}`} 
-            />
-            {/* White overlay shimmer sweep */}
-            <div className={`absolute inset-0 bg-white/20 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out skew-x-12 z-20 pointer-events-none`} />
-            <div className="absolute inset-0 border border-black/10 rounded-3xl z-30 pointer-events-none group-hover:border-[#0052FF]/60 transition-colors" />
-            
-            {/* View Project badge */}
-            <div className="absolute bottom-4 right-4 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-black/15 text-black font-mono text-[9px] uppercase tracking-widest z-30 flex items-center gap-1.5 shadow-md group-hover:border-[#0052FF]/60">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#0052FF] shadow-[0_0_6px_#0052FF]" />
-              <span>VIEW ARCHITECTURE</span>
-            </div>
-          </motion.div>
+          <Tilt3DCard maxTilt={5.5} className="rounded-3xl overflow-hidden">
+            <motion.div style={{ y }} className="relative w-full h-[50vh] sm:h-[60vh] lg:h-[72vh] overflow-hidden rounded-3xl bg-neutral-100">
+              <img 
+                src={project.image} 
+                alt={project.title} 
+                className={`w-full h-full object-cover transition-all duration-700 ease-in-out ${isHovered ? 'grayscale-0 scale-105' : 'grayscale scale-100'}`} 
+              />
+              {/* White overlay shimmer sweep */}
+              <div className="absolute inset-0 bg-white/20 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out skew-x-12 z-20 pointer-events-none" />
+              <div className="absolute inset-0 border border-black/10 rounded-3xl z-30 pointer-events-none group-hover:border-[#0052FF]/60 transition-colors" />
+              
+              {/* View Project badge */}
+              <div className="absolute bottom-4 right-4 bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-black/15 text-black font-mono text-[9px] uppercase tracking-widest z-30 flex items-center gap-1.5 shadow-md group-hover:border-[#0052FF]/60">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0052FF] shadow-[0_0_6px_#0052FF]" />
+                <ScrambleText text="VIEW ARCHITECTURE" />
+              </div>
+            </motion.div>
+          </Tilt3DCard>
         </div>
 
         {/* Content Section */}
@@ -144,24 +149,28 @@ const ProjectCard = ({ project, index }) => {
 
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-3.5 pt-2">
-            <a 
-              href={project.demo} 
-              target="_blank" 
-              rel="noreferrer" 
-              className="px-7 py-3.5 bg-black text-white rounded-full font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-2 hover:bg-neutral-800 hover:shadow-[0_0_25px_rgba(0,82,255,0.35)] transition-all active:scale-95 shadow-md"
-            >
-              <span>Launch Demo</span>
-              <ExternalLink size={14} />
-            </a>
-            <a 
-              href={project.github} 
-              target="_blank" 
-              rel="noreferrer" 
-              className="px-7 py-3.5 bg-transparent border border-black/30 text-black rounded-full font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-2 hover:bg-black hover:text-white hover:border-black transition-all active:scale-95"
-            >
-              <span>Source Code</span>
-              <Github size={14} />
-            </a>
+            <MagneticButton shimmerTone="light">
+              <a 
+                href={project.demo} 
+                target="_blank" 
+                rel="noreferrer" 
+                className="px-7 py-3.5 bg-black text-white rounded-full font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-2 hover:bg-neutral-800 hover:shadow-[0_0_25px_rgba(0,82,255,0.35)] transition-all active:scale-95 shadow-md"
+              >
+                <ScrambleText text="Launch Demo" />
+                <ExternalLink size={14} />
+              </a>
+            </MagneticButton>
+            <MagneticButton shimmerTone="dark">
+              <a 
+                href={project.github} 
+                target="_blank" 
+                rel="noreferrer" 
+                className="px-7 py-3.5 bg-transparent border border-black/30 text-black rounded-full font-mono text-xs uppercase tracking-wider font-semibold flex items-center gap-2 hover:bg-black hover:text-white hover:border-black transition-all active:scale-95"
+              >
+                <ScrambleText text="Source Code" />
+                <Github size={14} />
+              </a>
+            </MagneticButton>
           </div>
 
           {/* Architecture Drawer */}

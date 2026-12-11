@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import StarfieldBackground from "@/components/StarfieldBackground";
 import StarCursorTrail from "@/components/StarCursorTrail";
 import PondRipple from "@/components/PondRipple";
+import FloatingContourDock from "@/components/framer/FloatingContourDock";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import About from "@/components/About";
@@ -47,6 +48,9 @@ const Index = () => {
 
       {/* Floating Glass Navbar with Active Section Tracking */}
       <Navbar />
+
+      {/* Floating Contour Dock + Circular Scroll Progress (appears past Hero) */}
+      <FloatingContourDock />
 
       {/* Main Fluid Vertical Scrollytelling Sections with 5 Unique Bespoke Transitions */}
       <main className="relative z-10 flex flex-col w-full">

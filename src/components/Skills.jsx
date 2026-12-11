@@ -25,6 +25,7 @@ import {
   FaNetworkWired
 } from 'react-icons/fa';
 import SectionHeaderEditorial from '@/components/SectionHeaderEditorial';
+import SpotlightCard from '@/components/framer/SpotlightCard';
 
 // Official Curated Skills Catalog with Authentic Brand Colors
 const SKILLS_DATA = [
@@ -418,10 +419,10 @@ const Skills = () => {
             {filteredSkills.map((skill) => {
               const Icon = skill.icon;
               return (
-                <motion.div
+                <SpotlightCard
                   key={skill.name}
                   whileHover={{ y: -4, scale: 1.02 }}
-                  className="p-5 rounded-2xl border border-white/15 bg-white/[0.03] hover:border-[#0052FF]/60 hover:shadow-[0_0_25px_rgba(0,82,255,0.18)] transition-all duration-300 flex flex-col justify-between group cursor-default"
+                  className="p-5 rounded-2xl border border-white/15 bg-white/[0.03] hover:shadow-[0_0_25px_rgba(0,82,255,0.18)] transition-shadow duration-300 cursor-default"
                 >
                   <div className="flex items-center justify-between mb-3">
                     <div 
@@ -449,7 +450,7 @@ const Skills = () => {
                       {skill.detail}
                     </p>
                   </div>
-                </motion.div>
+                </SpotlightCard>
               );
             })}
           </div>

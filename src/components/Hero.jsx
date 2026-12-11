@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Mail, Download, ArrowRight, ArrowDown } from "lucide-react";
 import gsap from "gsap";
+import MagneticButton from "@/components/framer/MagneticButton";
 
 const HeroInner = ({ isDarkLayer }) => {
   return (
@@ -69,39 +70,45 @@ const HeroInner = ({ isDarkLayer }) => {
         {/* Right: Selected Projects, Contact, Resume */}
         <div className="hero-action-panel-right flex flex-col gap-2.5 justify-end items-start sm:items-end">
           <div className="flex flex-wrap gap-2.5 sm:gap-3 items-center">
-            <a 
-              href="#projects" 
-              className={`px-4 py-2 rounded-full border transition-all font-mono text-[9px] uppercase tracking-widest font-semibold hover:border-[#0052FF] hover:shadow-[0_0_15px_rgba(0,82,255,0.25)] ${
-                isDarkLayer 
-                  ? "border-white/40 text-white hover:bg-white hover:text-black" 
-                  : "border-black/30 text-black hover:bg-black hover:text-white"
-              }`}
-            >
-              Selected Projects
-            </a>
-            <a 
-              href="#contact" 
-              className={`px-4 py-2 rounded-full border transition-all font-mono text-[9px] uppercase tracking-widest font-semibold flex items-center gap-1.5 hover:border-[#0052FF] hover:shadow-[0_0_15px_rgba(0,82,255,0.25)] ${
-                isDarkLayer 
-                  ? "border-white/40 text-white hover:bg-white hover:text-black" 
-                  : "border-black/30 text-black hover:bg-black hover:text-white"
-              }`}
-            >
-              Contact <Mail size={10} />
-            </a>
-            <a 
-              href="/ShaikKempleMohamedSadiqResume.pdf" 
-              download 
-              target="_blank" 
-              rel="noreferrer" 
-              className={`px-4 py-2 rounded-full border transition-all font-mono text-[9px] uppercase tracking-widest font-semibold flex items-center gap-1.5 hover:shadow-[0_0_20px_rgba(0,82,255,0.35)] ${
-                isDarkLayer 
-                  ? "bg-white text-black border-white hover:bg-transparent hover:text-white hover:border-[#0052FF]" 
-                  : "bg-black text-white border-black hover:bg-transparent hover:text-black hover:border-[#0052FF]"
-              }`}
-            >
-              Resume <Download size={10} />
-            </a>
+            <MagneticButton shimmerTone={isDarkLayer ? "light" : "dark"}>
+              <a 
+                href="#projects" 
+                className={`px-4 py-2 rounded-full border transition-all font-mono text-[9px] uppercase tracking-widest font-semibold hover:border-[#0052FF] hover:shadow-[0_0_15px_rgba(0,82,255,0.25)] ${
+                  isDarkLayer 
+                    ? "border-white/40 text-white hover:bg-white hover:text-black" 
+                    : "border-black/30 text-black hover:bg-black hover:text-white"
+                }`}
+              >
+                Selected Projects
+              </a>
+            </MagneticButton>
+            <MagneticButton shimmerTone={isDarkLayer ? "light" : "dark"}>
+              <a 
+                href="#contact" 
+                className={`px-4 py-2 rounded-full border transition-all font-mono text-[9px] uppercase tracking-widest font-semibold flex items-center gap-1.5 hover:border-[#0052FF] hover:shadow-[0_0_15px_rgba(0,82,255,0.25)] ${
+                  isDarkLayer 
+                    ? "border-white/40 text-white hover:bg-white hover:text-black" 
+                    : "border-black/30 text-black hover:bg-black hover:text-white"
+                }`}
+              >
+                Contact <Mail size={10} />
+              </a>
+            </MagneticButton>
+            <MagneticButton shimmerTone={isDarkLayer ? "dark" : "light"}>
+              <a 
+                href="/ShaikKempleMohamedSadiqResume.pdf" 
+                download 
+                target="_blank" 
+                rel="noreferrer" 
+                className={`px-4 py-2 rounded-full border transition-all font-mono text-[9px] uppercase tracking-widest font-semibold flex items-center gap-1.5 hover:shadow-[0_0_20px_rgba(0,82,255,0.35)] ${
+                  isDarkLayer 
+                    ? "bg-white text-black border-white hover:bg-transparent hover:text-white hover:border-[#0052FF]" 
+                    : "bg-black text-white border-black hover:bg-transparent hover:text-black hover:border-[#0052FF]"
+                }`}
+              >
+                Resume <Download size={10} />
+              </a>
+            </MagneticButton>
           </div>
           <div className={`hidden sm:flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest opacity-50 ${isDarkLayer ? "text-white" : "text-black"}`}>
             <span>Scroll to Explore</span>

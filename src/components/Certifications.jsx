@@ -2,6 +2,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Award, Star, ExternalLink, Layers, X, Search, Sparkles, CheckCircle2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import SectionHeaderEditorial from "@/components/SectionHeaderEditorial";
+import SpotlightCard from "@/components/framer/SpotlightCard";
+import MagneticButton from "@/components/framer/MagneticButton";
 import oopsJavaImg from "@/assets/certs/oops-java.jpg";
 import javaBeginnersImg from "@/assets/certs/java-beginners.jpg";
 import basicsPythonImg from "@/assets/certs/basics-python.jpg";
@@ -90,7 +92,8 @@ const CertCard = ({ c, i, onOpenBundle, onSelectImage }) => {
         </>
       )}
 
-      <motion.div
+      <SpotlightCard
+        isWhiteBg={true}
         initial={{ opacity: 0, y: 30 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
@@ -99,7 +102,7 @@ const CertCard = ({ c, i, onOpenBundle, onSelectImage }) => {
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onClick={() => c.isBundle && onOpenBundle()}
-        className={`border border-black/15 bg-gradient-to-b from-black/[0.02] to-white/95 rounded-3xl p-8 flex flex-col justify-between transition-all duration-300 hover:border-[#0052FF]/60 hover:shadow-[0_0_40px_rgba(0,82,255,0.18)] min-h-[340px] relative overflow-hidden shadow-sm ${
+        className={`border border-black/15 bg-gradient-to-b from-black/[0.02] to-white/95 rounded-3xl p-8 transition-shadow duration-300 hover:shadow-[0_0_40px_rgba(0,82,255,0.18)] min-h-[340px] shadow-sm ${
           c.isBundle ? "cursor-pointer" : ""
         }`}
       >
@@ -129,29 +132,31 @@ const CertCard = ({ c, i, onOpenBundle, onSelectImage }) => {
 
         <div className="pt-4 border-t border-black/10 flex items-center justify-between">
           {c.pdfLink && (
-            <motion.a
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.96 }}
-              href={c.pdfLink}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-white bg-black hover:bg-neutral-800 hover:shadow-[0_0_20px_rgba(0,82,255,0.35)] px-5 py-2.5 rounded-full shadow-md transition-all"
-            >
-              Verify Credential <ExternalLink size={12} />
-            </motion.a>
+            <MagneticButton shimmerTone="light">
+              <a
+                href={c.pdfLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-white bg-black hover:bg-neutral-800 hover:shadow-[0_0_20px_rgba(0,82,255,0.35)] px-5 py-2.5 rounded-full shadow-md transition-all"
+              >
+                Verify Credential <ExternalLink size={12} />
+              </a>
+            </MagneticButton>
           )}
 
           {c.isBundle && (
-            <div className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-white bg-black hover:bg-neutral-800 hover:shadow-[0_0_20px_rgba(0,82,255,0.35)] px-5 py-2.5 rounded-full shadow-md transition-all">
-              Browse {bundleCerts.length} Programs <Layers size={13} />
-            </div>
+            <MagneticButton shimmerTone="light">
+              <div className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-white bg-black hover:bg-neutral-800 hover:shadow-[0_0_20px_rgba(0,82,255,0.35)] px-5 py-2.5 rounded-full shadow-md transition-all">
+                Browse {bundleCerts.length} Programs <Layers size={13} />
+              </div>
+            </MagneticButton>
           )}
 
           <span className="font-mono text-[9px] text-black/40 uppercase tracking-widest">
             #{i + 1 < 10 ? `0${i + 1}` : i + 1}
           </span>
         </div>
-      </motion.div>
+      </SpotlightCard>
     </div>
   );
 };

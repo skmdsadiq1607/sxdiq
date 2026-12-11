@@ -1,11 +1,15 @@
 import React, { useRef } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion';
 
-const Word = ({ children, progress, range }) => {
+const Word = ({ children, progress, range, prefersReduced }) => {
   const opacity = useTransform(progress, range, [0.22, 1]);
-  const y = useTransform(progress, range, [6, 0]);
+  const y = useTransform(progress, range, [8, 0]);
+  const filter = useTransform(progress, range, ["blur(4px)", "blur(0px)"]);
   return (
-    <motion.span style={{ opacity, y }} className="mr-3 md:mr-5 inline-block will-change-transform">
+    <motion.span
+      style={prefersReduced ? undefined : { opacity, y, filter }}
+      className="mr-3 md:mr-5 inline-block will-change-transform"
+    >
       {children}
     </motion.span>
   );
@@ -33,6 +37,7 @@ const SectionHeaderEditorial = ({
   const ruleScaleX = useTransform(ruleProgress, [0, 1], [0, 1]);
 
   const bgRef = useRef(null);
+  const prefersReduced = useReducedMotion();
   const { scrollYProgress: bgProgress } = useScroll({
     target: bgRef,
     offset: ["start end", "end start"]
@@ -77,7 +82,7 @@ const SectionHeaderEditorial = ({
               const start = i / words.length;
               const end = start + (1 / words.length);
               return (
-                <Word key={i} progress={scrollYProgress} range={[start, end]}>
+                <Word key={i} progress={scrollYProgress} range={[start, end]} prefersReduced={prefersReduced}>
                   {word}
                 </Word>
               );

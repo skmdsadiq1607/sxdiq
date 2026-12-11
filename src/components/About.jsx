@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Terminal as TerminalIcon, Sparkles, ChevronRight, X } from 'lucide-react';
 import SectionHeaderEditorial from '@/components/SectionHeaderEditorial';
 import TerminalConsole from '@/components/TerminalConsole';
+import SpotlightCard from '@/components/framer/SpotlightCard';
+import MagneticButton from '@/components/framer/MagneticButton';
 
 const stats = [
   { value: "9.25", label: "CGPA", desc: "Anurag University (IT)" },
@@ -69,14 +71,16 @@ const About = () => {
 
             {/* Interactive Terminal Launcher CTA */}
             <div className="pt-4 border-t border-[#000000]/10 flex items-center justify-between">
-              <button
-                onClick={() => setShowTerminal(!showTerminal)}
-                className="group inline-flex items-center gap-2.5 px-6 py-3 rounded-full border border-black/25 bg-black text-white hover:bg-neutral-800 hover:border-[#0052FF] hover:shadow-[0_0_20px_rgba(0,82,255,0.3)] transition-all font-mono text-xs uppercase tracking-wider shadow-md active:scale-95"
-              >
-                <TerminalIcon size={14} className="group-hover:rotate-12 transition-transform text-[#60A5FA]" />
-                <span>{showTerminal ? "Hide Developer Shell" : "Launch Developer Shell (CLI)"}</span>
-                <ChevronRight size={13} className="group-hover:translate-x-1 transition-transform" />
-              </button>
+              <MagneticButton>
+                <button
+                  onClick={() => setShowTerminal(!showTerminal)}
+                  className="group inline-flex items-center gap-2.5 px-6 py-3 rounded-full border border-black/25 bg-black text-white hover:bg-neutral-800 hover:border-[#0052FF] hover:shadow-[0_0_20px_rgba(0,82,255,0.3)] transition-all font-mono text-xs uppercase tracking-wider shadow-md active:scale-95"
+                >
+                  <TerminalIcon size={14} className="group-hover:rotate-12 transition-transform text-[#60A5FA]" />
+                  <span>{showTerminal ? "Hide Developer Shell" : "Launch Developer Shell (CLI)"}</span>
+                  <ChevronRight size={13} className="group-hover:translate-x-1 transition-transform" />
+                </button>
+              </MagneticButton>
               <span className="font-mono text-[10px] uppercase tracking-widest text-black/40 hidden sm:inline-block">
                 sadiq_shell.sh v1.0
               </span>
@@ -89,8 +93,9 @@ const About = () => {
               {stats.map((stat, i) => {
                 const direction = i % 2 === 0 ? -30 : 30;
                 return (
-                  <motion.div
+                  <SpotlightCard
                     key={stat.label}
+                    isWhiteBg={true}
                     initial={{ opacity: 0, x: direction, y: 20 }}
                     whileInView={{ opacity: 1, x: 0, y: 0 }}
                     viewport={{ once: true, margin: "-40px" }}
@@ -100,7 +105,7 @@ const About = () => {
                       ease: [0.21, 0.47, 0.32, 0.98]
                     }}
                     whileHover={{ y: -6, scale: 1.02 }}
-                    className="p-7 border border-[#000000]/15 rounded-3xl bg-[#FFFFFF] flex flex-col justify-center gap-2 group hover:border-[#0052FF]/60 hover:shadow-[0_12px_35px_rgba(0,71,171,0.12)] transition-all shadow-sm"
+                    className="p-7 border border-[#000000]/15 rounded-3xl bg-[#FFFFFF] flex flex-col justify-center gap-2 hover:shadow-[0_12px_35px_rgba(0,71,171,0.12)] transition-shadow shadow-sm"
                   >
                     <div className="text-5xl lg:text-6xl tracking-tighter group-hover:scale-105 origin-left transition-all duration-300 font-times group-hover:text-[#0047AB]">
                       {stat.value}
@@ -111,7 +116,7 @@ const About = () => {
                     <div className="text-xs text-[#000000]/60 italic font-times">
                       {stat.desc}
                     </div>
-                  </motion.div>
+                  </SpotlightCard>
                 );
               })}
             </div>

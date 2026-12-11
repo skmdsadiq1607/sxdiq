@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Volume2, Sparkles, Globe } from "lucide-react";
 import SectionHeaderEditorial from "@/components/SectionHeaderEditorial";
+import SpotlightCard from "@/components/framer/SpotlightCard";
 
 const langs = [
   { 
@@ -78,7 +79,7 @@ const LanguagesSection = () => {
           {langs.map((l, i) => {
             const isHovered = hoveredIdx === i;
             return (
-              <motion.div
+              <SpotlightCard
                 key={l.name}
                 initial={{ opacity: 0, y: 24 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -87,7 +88,7 @@ const LanguagesSection = () => {
                 whileHover={{ y: -8, scale: 1.02 }}
                 onMouseEnter={() => setHoveredIdx(i)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                className="border border-white/20 bg-gradient-to-b from-white/[0.06] to-black/80 backdrop-blur-2xl rounded-3xl p-8 flex flex-col justify-between transition-all duration-300 hover:border-[#0052FF]/60 hover:shadow-[0_0_35px_rgba(0,82,255,0.2)] group shadow-xl"
+                className="border border-white/20 bg-gradient-to-b from-white/[0.06] to-black/80 backdrop-blur-2xl rounded-3xl p-8 transition-shadow duration-300 hover:shadow-[0_0_35px_rgba(0,82,255,0.2)] shadow-xl"
               >
                 <div>
                   {/* Top Row: Avatar & Audio Equalizer Indicator */}
@@ -130,7 +131,7 @@ const LanguagesSection = () => {
                   </span>
                   <span>0{i + 1}</span>
                 </div>
-              </motion.div>
+              </SpotlightCard>
             );
           })}
         </div>
